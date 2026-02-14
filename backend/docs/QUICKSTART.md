@@ -1,15 +1,15 @@
-# 快速启动指�?
+# 快速启动指南
 
-## 一键启�?
+## 一键启动
 
 ```bash
 # 1. 进入项目目录
 cd personal-blog
 
-# 2. 启动所有服�?
+# 2. 启动所有服务
 docker-compose up --build -d
 
-# 3. 等待服务启动（约1-2分钟�?
+# 3. 等待服务启动（约1-2分钟）
 # 查看启动日志
 docker-compose logs -f backend
 ```
@@ -21,35 +21,55 @@ docker-compose logs -f backend
 curl -X POST http://localhost:8080/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"username":"admin","password":"admin123"}'
+
+# 预期返回：包含token的JSON响应
 ```
 
-## 测试账号
-
-### 管理�?
-- 用户名：`admin`
-- 密码：`admin123`
-
-### 普通用�?
-- 用户名：`user`
-- 密码：`user123`
-
-## 常用命令
+## 停止服务
 
 ```bash
-# 查看服务状�?
-docker-compose ps
-
-# 查看日志
-docker-compose logs -f
-
-# 停止服务
+# 停止所有服务
 docker-compose down
 
-# 重启服务
-docker-compose restart
-
-# 清理所有数�?
+# 停止并删除数据卷（清空数据库）
 docker-compose down -v
+```
+
+## 常见问题
+
+### 1. 端口被占用
+
+如果8080、3306或6379端口被占用，修改`docker-compose.yml`中的端口映射：
+
+```yaml
+services:
+  backend:
+    ports:
+      - "8080:8081"  # 改为其他端口，如 "8082:8081"
+```
+
+### 2. 服务启动失败
+
+查看具体服务的日志：
+
+```bash
+# 查看后端日志
+docker-compose logs backend
+
+# 查看MySQL日志
+docker-compose logs mysql
+
+# 查看Redis日志
+docker-compose logs redis
+```
+
+### 3. 数据库初始化失败
+
+重新初始化数据库：
+
+```bash
+docker-compose down -v
+docker-compose up --build -d
 ```
 
 ## 访问地址
@@ -58,15 +78,18 @@ docker-compose down -v
 - MySQL: localhost:3306
 - Redis: localhost:6379
 
-## 下一�?
+## 测试账号
 
-查看完整文档�?
-- [README.md](README.md) - 完整项目说明
-- [backend/docs/API_TEST.md](backend/docs/API_TEST.md) - API 测试文档
-- [backend/docs/DEPLOYMENT.md](backend/docs/DEPLOYMENT.md) - 部署指南
+### 管理员
+- 用户名: `admin`
+- 密码: `admin123`
 
-## 遇到问题�?
+### 普通用户
+- 用户名: `user`
+- 密码: `admin123`
 
-1. 确保 Docker �?Docker Compose 已安�?
-2. 确保端口 8081�?306�?379 未被占用
-3. 查看 [backend/docs/DEPLOYMENT.md](backend/docs/DEPLOYMENT.md) 故障排查章节
+## 下一步
+
+- 查看 [API测试文档](API_TEST.md) 了解接口使用
+- 查看 [部署指南](DEPLOYMENT.md) 了解生产环境部署
+- 查看 [项目设计文档](project_design.md) 了解系统架构

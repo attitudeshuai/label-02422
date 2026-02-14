@@ -1,6 +1,6 @@
 # 部署指南
 
-## 快速部�?
+## 快速部署
 
 ### 前置要求
 - Docker 20.10+
@@ -21,293 +21,309 @@ cd personal-blog
 docker-compose up --build -d
 ```
 
-3. 查看服务状�?
+3. 查看服务状态
 ```bash
 docker-compose ps
 ```
 
 4. 查看日志
 ```bash
-# 查看所有服务日�?
+# 查看所有服务日志
 docker-compose logs -f
 
 # 查看特定服务日志
 docker-compose logs -f backend
 docker-compose logs -f mysql
+docker-compose logs -f redis
 ```
 
-5. 验证服务
+## 验证部署
+
+### 1. 检查服务健康状态
+
 ```bash
-# 测试后端健康状�?
+# 检查容器状态
+docker-compose ps
+
+# 预期输出：所有服务状态为 "Up" 且显示 "healthy"
+```
+
+### 2. 测试API接口
+
+```bash
+# 测试后端健康状态
 curl http://localhost:8080/api/auth/login
 
-# 测试数据库连�?
+# 测试数据库连接
 docker-compose exec mysql mysql -uroot -p123456 -e "SHOW DATABASES;"
+
+# 测试Redis连接
+docker-compose exec redis redis-cli ping
 ```
 
-## 服务说明
-
-### MySQL
-- 端口: 3306
-- 用户: root
-- 密码: 123456
-- 数据�? personal_blog
-- 数据持久�? mysql-data volume
-
-### Redis
-- 端口: 6379
-- 数据持久�? redis-data volume
-
-### Backend
-- 端口: 8081
-- 文件上传目录: backend-uploads volume
-- 健康检�? �?0秒检查一�?
-
-## 常见问题排查
-
-### 1. 服务启动失败
-
-#### MySQL 启动失败
-```bash
-# 查看 MySQL 日志
-docker-compose logs mysql
-
-# 常见原因�?
-# - 端口 3306 被占�?
-# - 数据卷权限问�?
-# - 内存不足
-
-# 解决方案�?
-# 停止占用端口的服�?
-sudo lsof -i :3306
-# 或修�?docker-compose.yml 中的端口映射
-```
-
-#### Backend 启动失败
-```bash
-# 查看后端日志
-docker-compose logs backend
-
-# 常见原因�?
-# - MySQL 未就�?
-# - 编译失败
-# - 端口 8081 被占�?
-
-# 解决方案�?
-# 等待 MySQL 完全启动（约30秒）
-docker-compose restart backend
-```
-
-### 2. 数据库连接失�?
+### 3. 测试登录功能
 
 ```bash
-# 检�?MySQL 是否运行
-docker-compose ps mysql
-
-# 测试数据库连�?
-docker-compose exec mysql mysql -uroot -p123456 -e "SELECT 1;"
-
-# 检查网络连�?
-docker-compose exec backend ping mysql
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "username": "admin",
+    "password": "admin123"
+  }'
 ```
 
-### 3. 编译错误
+预期返回包含token的JSON响应。
 
-```bash
-# 清理并重新构�?
-docker-compose down
-docker-compose build --no-cache backend
-docker-compose up -d
+## 生产环境部署
+
+### 1. 环境变量配置
+
+创建 `.env` 文件：
+
+```env
+# MySQL配置
+MYSQL_ROOT_PASSWORD=your_secure_password
+MYSQL_DATABASE=personal_blog
+
+# JWT配置
+JWT_SECRET=your_jwt_secret_key_at_least_32_characters_long
+
+# 文件上传路径
+FILE_UPLOAD_PATH=/app/uploads
+
+# Redis配置（如需密码）
+REDIS_PASSWORD=your_redis_password
 ```
 
-### 4. 端口冲突
+### 2. 修改docker-compose.yml
 
-修改 `docker-compose.yml` 中的端口映射�?
 ```yaml
 services:
+  mysql:
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+  
   backend:
-    ports:
-      - "8082:8081"  # 改为其他端口
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      FILE_UPLOAD_PATH: ${FILE_UPLOAD_PATH}
 ```
 
-### 5. 内存不足
+### 3. 使用Nginx反向代理
+
+创建 `nginx.conf`:
+
+```nginx
+server {
+    listen 80;
+    server_name your-domain.com;
+
+    location /api {
+        proxy_pass http://localhost:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+### 4. 配置HTTPS（推荐）
+
+使用Let's Encrypt获取免费SSL证书：
 
 ```bash
-# 查看 Docker 资源使用
-docker stats
+# 安装certbot
+sudo apt-get install certbot python3-certbot-nginx
 
-# 增加 Docker 内存限制（Docker Desktop�?
-# Settings -> Resources -> Memory
-```
-
-## 性能优化
-
-### 1. JVM 参数调优
-
-修改 `backend/Dockerfile`�?
-```dockerfile
-ENTRYPOINT ["java", "-Xms512m", "-Xmx1024m", "-jar", "/app/app.jar"]
-```
-
-### 2. MySQL 配置优化
-
-�?`docker-compose.yml` 中添加：
-```yaml
-mysql:
-  command: >
-    --default-authentication-plugin=mysql_native_password
-    --character-set-server=utf8mb4
-    --collation-server=utf8mb4_unicode_ci
-    --max_connections=200
-    --innodb_buffer_pool_size=256M
-```
-
-### 3. Redis 持久化配�?
-
-```yaml
-redis:
-  command: redis-server --appendonly yes --maxmemory 256mb
+# 获取证书
+sudo certbot --nginx -d your-domain.com
 ```
 
 ## 数据备份
 
-### 备份 MySQL 数据
+### 备份MySQL数据
+
 ```bash
-# 导出数据�?
-docker-compose exec mysql mysqldump -uroot -p123456 personal_blog > backup.sql
+# 备份数据库
+docker-compose exec mysql mysqldump -uroot -p123456 personal_blog > backup_$(date +%Y%m%d).sql
 
-# 导入数据�?
-docker-compose exec -T mysql mysql -uroot -p123456 personal_blog < backup.sql
+# 恢复数据库
+docker-compose exec -T mysql mysql -uroot -p123456 personal_blog < backup_20240214.sql
 ```
 
-### 备份上传文件
+### 备份文件上传目录
+
 ```bash
-# 备份文件�?
-docker run --rm -v blog_backend-uploads:/data -v $(pwd):/backup alpine tar czf /backup/uploads-backup.tar.gz -C /data .
+# 备份上传文件
+docker run --rm -v blog-backend-uploads:/data -v $(pwd):/backup alpine tar czf /backup/uploads_backup_$(date +%Y%m%d).tar.gz -C /data .
 
-# 恢复文件�?
-docker run --rm -v blog_backend-uploads:/data -v $(pwd):/backup alpine tar xzf /backup/uploads-backup.tar.gz -C /data
+# 恢复上传文件
+docker run --rm -v blog-backend-uploads:/data -v $(pwd):/backup alpine tar xzf /backup/uploads_backup_20240214.tar.gz -C /data
 ```
 
-## 生产环境建议
+## 监控和日志
 
-### 1. 使用环境变量管理敏感信息
+### 查看日志
 
-创建 `.env` 文件�?
-```env
-MYSQL_ROOT_PASSWORD=your_secure_password
-JWT_SECRET=your_jwt_secret_key
+```bash
+# 实时查看日志
+docker-compose logs -f backend
+
+# 查看最近100行日志
+docker-compose logs --tail=100 backend
+
+# 查看特定时间的日志
+docker-compose logs --since 2024-02-14T10:00:00 backend
 ```
 
-修改 `docker-compose.yml`�?
+### 监控资源使用
+
+```bash
+# 查看容器资源使用情况
+docker stats
+
+# 查看特定容器
+docker stats blog-backend blog-mysql blog-redis
+```
+
+## 故障排查
+
+### 1. 后端无法连接数据库
+
+检查MySQL是否正常运行：
+```bash
+docker-compose logs mysql
+docker-compose exec mysql mysql -uroot -p123456 -e "SELECT 1;"
+```
+
+### 2. 后端无法连接Redis
+
+检查Redis是否正常运行：
+```bash
+docker-compose logs redis
+docker-compose exec redis redis-cli ping
+```
+
+### 3. 端口冲突
+
+修改docker-compose.yml中的端口映射：
 ```yaml
-mysql:
-  environment:
-    MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+services:
+  backend:
+    ports:
+      - "8082:8081"  # 改为其他可用端口
 ```
 
-### 2. 启用 HTTPS
+### 4. 内存不足
 
-使用 Nginx 反向代理�?
-```yaml
-nginx:
-  image: nginx:alpine
-  ports:
-    - "443:443"
-  volumes:
-    - ./nginx.conf:/etc/nginx/nginx.conf
-    - ./ssl:/etc/nginx/ssl
-```
-
-### 3. 配置日志轮转
-
-```yaml
-backend:
-  logging:
-    driver: "json-file"
-    options:
-      max-size: "10m"
-      max-file: "3"
-```
-
-### 4. 监控和告�?
-
-使用 Prometheus + Grafana�?
-```yaml
-prometheus:
-  image: prom/prometheus
-  volumes:
-    - ./prometheus.yml:/etc/prometheus/prometheus.yml
-
-grafana:
-  image: grafana/grafana
-  ports:
-    - "3000:3000"
-```
+增加Docker内存限制或升级服务器配置。
 
 ## 更新部署
 
 ### 更新代码
-```bash
-# 拉取最新代�?
-git pull
 
-# 重新构建并启�?
+```bash
+# 1. 拉取最新代码
+git pull origin main
+
+# 2. 重新构建并启动
 docker-compose up --build -d
 
-# 查看更新日志
+# 3. 查看启动日志
 docker-compose logs -f backend
 ```
 
-### 滚动更新（零停机�?
+### 滚动更新（零停机）
+
 ```bash
-# 构建新镜�?
+# 1. 构建新镜像
 docker-compose build backend
 
-# 逐个更新容器
+# 2. 启动新容器
 docker-compose up -d --no-deps --scale backend=2 backend
+
+# 3. 等待新容器健康检查通过
+
+# 4. 停止旧容器
 docker-compose up -d --no-deps --scale backend=1 backend
 ```
 
-## 清理和维�?
+## 性能优化
 
-### 清理未使用的资源
-```bash
-# 清理停止的容�?
-docker container prune
+### 1. 数据库优化
 
-# 清理未使用的镜像
-docker image prune -a
+```sql
+-- 添加索引
+CREATE INDEX idx_article_user_id ON article(user_id);
+CREATE INDEX idx_article_category_id ON article(category_id);
+CREATE INDEX idx_article_create_time ON article(create_time);
 
-# 清理未使用的�?
-docker volume prune
+-- 优化查询
+ANALYZE TABLE article;
+OPTIMIZE TABLE article;
 ```
 
-### 完全重置
+### 2. Redis缓存
+
+配置Redis持久化：
+```yaml
+redis:
+  command: redis-server --appendonly yes
+```
+
+### 3. 应用层优化
+
+- 启用数据库连接池
+- 配置合适的JVM参数
+- 使用CDN加速静态资源
+
+## 安全加固
+
+### 1. 修改默认密码
+
 ```bash
-# 停止并删除所有容器、网络、卷
+# 修改MySQL root密码
+docker-compose exec mysql mysql -uroot -p123456 -e "ALTER USER 'root'@'%' IDENTIFIED BY 'new_secure_password';"
+
+# 修改应用配置
+vim backend/src/main/resources/application-dev.yml
+```
+
+### 2. 限制网络访问
+
+```yaml
+services:
+  mysql:
+    networks:
+      - backend-network
+    # 不暴露端口到主机
+    # ports:
+    #   - "3306:3306"
+```
+
+### 3. 定期更新
+
+```bash
+# 更新Docker镜像
+docker-compose pull
+docker-compose up -d
+```
+
+## 卸载
+
+```bash
+# 停止并删除所有容器、网络、数据卷
 docker-compose down -v
 
-# 重新启动
-docker-compose up --build -d
+# 删除镜像
+docker rmi $(docker images -q personal-blog*)
 ```
 
-## 监控命令
+## 技术支持
 
-```bash
-# 实时查看资源使用
-docker stats
-
-# 查看容器详情
-docker-compose ps
-
-# 查看网络
-docker network ls
-
-# 查看�?
-docker volume ls
-
-# 进入容器
-docker-compose exec backend bash
-docker-compose exec mysql bash
-```
+如遇到问题，请查看：
+- [项目文档](README.md)
+- [API测试文档](API_TEST.md)
+- [常见问题](QUICKSTART.md#常见问题)

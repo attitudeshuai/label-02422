@@ -12,7 +12,7 @@ flowchart TD
     C --> G[Redis缓存]
     C --> H[文件存储]
     
-    subgraph 安全�?
+    subgraph 安全层
     D --> D1[认证过滤器]
     D --> D2[授权拦截器]
     D --> D3[XSS过滤器]
@@ -20,7 +20,7 @@ flowchart TD
     D --> D5[防爬虫限流]
     end
     
-    subgraph 业务�?
+    subgraph 业务层
     C --> I[用户管理]
     C --> J[文章管理]
     C --> K[分类管理]
@@ -30,7 +30,7 @@ flowchart TD
     end
 ```
 
-## 2. 数据库设�?
+## 2. 数据库设计
 
 ```mermaid
 erDiagram
@@ -128,11 +128,11 @@ erDiagram
 - GET /api/auth/info - 获取当前用户信息
 
 ### 3.2 用户管理 (UserController)
-- GET /api/users - 分页查询用户列表（管理员�?
+- GET /api/users - 分页查询用户列表（管理员）
 - GET /api/users/{id} - 获取用户详情
 - PUT /api/users/{id} - 更新用户信息
-- DELETE /api/users/{id} - 删除用户（管理员�?
-- PUT /api/users/{id}/role - 设置用户角色（管理员�?
+- DELETE /api/users/{id} - 删除用户（管理员）
+- PUT /api/users/{id}/role - 设置用户角色（管理员）
 - PUT /api/users/{id}/status - 设置用户状态（管理员）
 
 ### 3.3 文章管理 (ArticleController)
@@ -146,13 +146,13 @@ erDiagram
 - DELETE /api/articles/{id}/like - 取消点赞
 
 ### 3.4 分类管理 (CategoryController)
-- GET /api/categories - 获取所有分�?
-- POST /api/categories - 创建分类（管理员�?
-- PUT /api/categories/{id} - 更新分类（管理员�?
-- DELETE /api/categories/{id} - 删除分类（管理员�?
+- GET /api/categories - 获取所有分类
+- POST /api/categories - 创建分类（管理员）
+- PUT /api/categories/{id} - 更新分类（管理员）
+- DELETE /api/categories/{id} - 删除分类（管理员）
 
 ### 3.5 标签管理 (TagController)
-- GET /api/tags - 获取所有标�?
+- GET /api/tags - 获取所有标签
 - POST /api/tags - 创建标签
 - PUT /api/tags/{id} - 更新标签
 - DELETE /api/tags/{id} - 删除标签
@@ -170,8 +170,8 @@ erDiagram
 ## 4. 安全设计
 
 ### 4.1 认证授权
-- 采用 Spring Security + JWT 实现无状态认�?
-- Token 有效期：2小时，支持刷�?
+- 采用 Spring Security + JWT 实现无状态认证
+- Token 有效期：2小时，支持刷新
 - 密码加密：BCrypt 算法
 
 ### 4.2 权限控制
@@ -179,15 +179,15 @@ erDiagram
 - 基于注解的方法级权限控制：@PreAuthorize
 
 ### 4.3 安全防护
-- XSS 防护：自定义 XSS 过滤器，对输入进�?HTML 转义
-- SQL 注入防护：MyBatis-Plus 参数化查�?
-- CSRF 防护：前后端分离，使�?JWT，禁�?CSRF
-- 防爬虫：基于 IP 的限流（Google Guava RateLimiter�?
+- XSS 防护：自定义 XSS 过滤器，对输入进行 HTML 转义
+- SQL 注入防护：MyBatis-Plus 参数化查询
+- CSRF 防护：前后端分离，使用 JWT，禁用 CSRF
+- 防爬虫：基于 IP 的限流（Google Guava RateLimiter）
 - 接口限流：@RateLimit 注解 + AOP
 
 ### 4.4 数据安全
 - 敏感信息加密存储
-- 操作日志记录（AOP�?
+- 操作日志记录（AOP）
 - 全局异常处理
 
 ## 5. 技术栈
@@ -205,32 +205,32 @@ erDiagram
 
 ### 部署
 - Docker + Docker Compose
-- Nginx (跨平台镜�?
+- Nginx (跨平台镜像)
 
 ## 6. 项目结构
 
 ```
 backend/
 ├── src/main/java/com/blog/
-�?  ├── BlogApplication.java
-�?  ├── config/              # 配置�?
-�?  ├── controller/          # 控制�?
-�?  ├── service/             # 服务�?
-�?  ├── mapper/              # 数据访问�?
-�?  ├── entity/              # 实体�?
-�?  ├── dto/                 # 数据传输对象
-�?  ├── vo/                  # 视图对象
-�?  ├── security/            # 安全相关
-�?  ├── filter/              # 过滤�?
-�?  ├── interceptor/         # 拦截�?
-�?  ├── aspect/              # 切面
-�?  ├── exception/           # 异常处理
-�?  ├── utils/               # 工具�?
-�?  └── constant/            # 常量
+│   ├── BlogApplication.java
+│   ├── config/              # 配置类
+│   ├── controller/          # 控制器
+│   ├── service/             # 服务层
+│   ├── mapper/              # 数据访问层
+│   ├── entity/              # 实体类
+│   ├── dto/                 # 数据传输对象
+│   ├── vo/                  # 视图对象
+│   ├── security/            # 安全相关
+│   ├── filter/              # 过滤器
+│   ├── interceptor/         # 拦截器
+│   ├── aspect/              # 切面
+│   ├── exception/           # 异常处理
+│   ├── utils/               # 工具类
+│   └── constant/            # 常量
 ├── src/main/resources/
-�?  ├── application.yml
-�?  ├── application-dev.yml
-�?  └── mapper/              # MyBatis XML
+│   ├── application.yml
+│   ├── application-dev.yml
+│   └── mapper/              # MyBatis XML
 ├── src/test/                # 测试代码
 ├── Dockerfile
 └── pom.xml
@@ -242,7 +242,7 @@ backend/
 - Docker 20.10+
 - Docker Compose 1.29+
 
-### 快速启�?
+### 快速启动
 ```bash
 docker-compose up --build -d
 ```
@@ -251,5 +251,5 @@ docker-compose up --build -d
 - 后端 API: http://localhost:8080
 
 ### 测试账号
-- 管理�? admin / admin123
-- 普通用�? user / user123
+- 管理员: admin / admin123
+- 普通用户: user / admin123
