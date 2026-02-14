@@ -124,7 +124,7 @@ docker-compose down -v
 
 ### 普通用户账号
 - 用户名: `user`
-- 密码: `user123`
+- 密码: `admin123`
 - 权限: 基本用户权限
 
 ## 题目内容
