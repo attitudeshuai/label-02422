@@ -34,14 +34,14 @@ class ArticleServiceTest {
         Long articleId = articleService.createArticle(dto, 1L);
         assertNotNull(articleId);
 
-        ArticleVO article = articleService.getArticleById(articleId, 1L);
+        ArticleVO article = articleService.getArticleById(articleId, 1L, null);
         assertEquals("测试文章", article.getTitle());
         assertEquals("这是测试内容", article.getContent());
     }
 
     @Test
     void testGetArticleList() {
-        IPage<ArticleVO> page = articleService.getArticleList(1, 10, null, null, null, ArticleStatusConstant.PUBLISHED);
+        IPage<ArticleVO> page = articleService.getArticleList(1, 10, null, null, null, ArticleStatusConstant.PUBLISHED, null, null);
         assertNotNull(page);
         assertTrue(page.getTotal() >= 0);
     }
@@ -81,7 +81,7 @@ class ArticleServiceTest {
         });
 
         // 验证点赞数增加
-        ArticleVO article = articleService.getArticleById(articleId, 2L);
+        ArticleVO article = articleService.getArticleById(articleId, 2L, null);
         assertEquals(1, article.getLikeCount());
         assertTrue(article.getLiked());
     }
@@ -124,7 +124,7 @@ class ArticleServiceTest {
         });
 
         // 验证点赞数减少
-        ArticleVO article = articleService.getArticleById(articleId, 2L);
+        ArticleVO article = articleService.getArticleById(articleId, 2L, null);
         assertEquals(0, article.getLikeCount());
         assertFalse(article.getLiked());
     }
