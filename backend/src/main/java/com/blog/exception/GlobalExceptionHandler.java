@@ -55,9 +55,24 @@ public class GlobalExceptionHandler {
     /**
      * 认证失败异常（用户名或密码错误）
      */
-    @ExceptionHandler({BadCredentialsException.class, InternalAuthenticationServiceException.class})
-    public Result<Object> handleAuthenticationException(Exception e, HttpServletRequest request) {
+    @ExceptionHandler(BadCredentialsException.class)
+    public Result<Object> handleBadCredentialsException(BadCredentialsException e, HttpServletRequest request) {
         log.warn("认证失败 [{}]: {}", request.getRequestURI(), e.getMessage());
+        return Result.error(401, "用户名或密码错误");
+    }
+
+    /**
+     * 内部认证服务异常
+     * 需要检查根因是否为账号禁用
+     */
+    @ExceptionHandler(InternalAuthenticationServiceException.class)
+    public Result<Object> handleInternalAuthenticationServiceException(InternalAuthenticationServiceException e, HttpServletRequest request) {
+        log.warn("认证服务异常 [{}]: {}", request.getRequestURI(), e.getMessage());
+        // 检查根因是否为账号禁用
+        Throwable cause = e.getCause();
+        if (cause instanceof DisabledException) {
+            return Result.error(401, "账号已被禁用，请联系管理员");
+        }
         return Result.error(401, "用户名或密码错误");
     }
 

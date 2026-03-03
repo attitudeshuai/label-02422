@@ -67,16 +67,52 @@ public class UserService {
     /**
      * 根据ID获取用户信息
      * 
+     * 访问控制：
+     * - 用户查看自己的信息：返回完整信息
+     * - 管理员查看任何用户：返回完整信息
+     * - 其他情况：隐藏敏感信息（email等）
+     * 
      * @param id 用户ID
      * @return 用户信息VO
      * @throws BusinessException 用户不存在时抛出异常
      */
     public UserVO getUserById(Long id) {
+        return getUserById(id, null, null);
+    }
+
+    /**
+     * 根据ID获取用户信息（带访问控制）
+     * 
+     * 访问控制：
+     * - 用户查看自己的信息：返回完整信息
+     * - 管理员查看任何用户：返回完整信息
+     * - 其他情况：隐藏敏感信息（email等）
+     * 
+     * @param id 用户ID
+     * @param currentUserId 当前登录用户ID，未登录时为null
+     * @param currentUserRole 当前用户角色，未登录时为null
+     * @return 用户信息VO（可能隐藏敏感字段）
+     * @throws BusinessException 用户不存在时抛出异常
+     */
+    public UserVO getUserById(Long id, Long currentUserId, Integer currentUserRole) {
         User user = userMapper.selectById(id);
         if (user == null) {
             throw new BusinessException("用户不存在");
         }
-        return convertToVO(user);
+        
+        UserVO vo = convertToVO(user);
+        
+        // 访问控制：非自己且非管理员，隐藏敏感信息
+        boolean isSelf = currentUserId != null && currentUserId.equals(id);
+        boolean isAdmin = currentUserRole != null && currentUserRole.equals(RoleConstant.ADMIN);
+        
+        if (!isSelf && !isAdmin) {
+            // 隐藏敏感字段
+            vo.setEmail(null);
+            vo.setStatus(null);
+        }
+        
+        return vo;
     }
 
     /**

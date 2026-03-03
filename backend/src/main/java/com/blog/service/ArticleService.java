@@ -56,21 +56,52 @@ public class ArticleService {
      * 支持多条件组合查询：关键词搜索、分类筛选、用户筛选、状态筛选
      * 查询结果包含文章基本信息、作者信息、分类信息和关联标签
      * 
+     * 访问控制：
+     * - 未登录用户只能查看已发布文章
+     * - 普通用户可以查看已发布文章 + 自己的草稿
+     * - 管理员可以查看所有文章
+     * 
      * @param page 页码，从1开始
      * @param size 每页大小
      * @param keyword 搜索关键词，可选，用于标题和内容模糊匹配
      * @param categoryId 分类ID，可选，筛选指定分类的文章
      * @param userId 用户ID，可选，筛选指定作者的文章
      * @param status 文章状态，可选，0-草稿 1-已发布
+     * @param currentUserId 当前登录用户ID，未登录时为null
+     * @param currentUserRole 当前用户角色，未登录时为null
      * @return 分页结果，包含文章列表和分页信息
      */
     public IPage<ArticleVO> getArticleList(Integer page, Integer size, String keyword, 
-                                           Long categoryId, Long userId, Integer status) {
+                                           Long categoryId, Long userId, Integer status,
+                                           Long currentUserId, Integer currentUserRole) {
         // 构建分页参数
         Page<ArticleVO> pageParam = new Page<>(page, size);
         
+        // 访问控制：确定实际可查询的状态
+        Integer effectiveStatus = status;
+        Long effectiveUserId = userId;
+        
+        // 非管理员尝试查看草稿时，需要限制只能看自己的
+        if (status != null && status.equals(ArticleStatusConstant.DRAFT)) {
+            if (currentUserRole == null || !currentUserRole.equals(RoleConstant.ADMIN)) {
+                // 非管理员只能查看自己的草稿
+                if (currentUserId == null) {
+                    // 未登录用户不能查看草稿，强制改为查看已发布
+                    effectiveStatus = ArticleStatusConstant.PUBLISHED;
+                } else {
+                    // 已登录但非管理员，只能查看自己的草稿
+                    effectiveUserId = currentUserId;
+                }
+            }
+        }
+        
+        // 如果未指定状态且非管理员，默认只显示已发布文章
+        if (status == null && (currentUserRole == null || !currentUserRole.equals(RoleConstant.ADMIN))) {
+            effectiveStatus = ArticleStatusConstant.PUBLISHED;
+        }
+        
         // 执行分页查询，使用自定义SQL实现多表关联和条件筛选
-        IPage<ArticleVO> articlePage = articleMapper.selectArticlePage(pageParam, keyword, categoryId, userId, status);
+        IPage<ArticleVO> articlePage = articleMapper.selectArticlePage(pageParam, keyword, categoryId, effectiveUserId, effectiveStatus);
         
         // 为每篇文章加载关联的标签列表
         articlePage.getRecords().forEach(article -> {
@@ -86,20 +117,31 @@ public class ArticleService {
      * 
      * 业务逻辑：
      * 1. 查询文章详细信息（包含作者和分类信息）
-     * 2. 加载文章关联的标签列表
-     * 3. 如果用户已登录，查询该用户是否已点赞此文章
-     * 4. 自动增加文章浏览量（每次查看+1）
+     * 2. 访问控制检查（草稿文章只有作者和管理员可以查看）
+     * 3. 加载文章关联的标签列表
+     * 4. 如果用户已登录，查询该用户是否已点赞此文章
+     * 5. 自动增加文章浏览量（使用原子更新避免并发丢失）
      * 
      * @param id 文章ID
      * @param currentUserId 当前登录用户ID，未登录时为null
+     * @param currentUserRole 当前用户角色，未登录时为null
      * @return 文章详情VO，包含完整的文章信息、标签、点赞状态
-     * @throws BusinessException 文章不存在时抛出异常
+     * @throws BusinessException 文章不存在或无权访问时抛出异常
      */
-    public ArticleVO getArticleById(Long id, Long currentUserId) {
+    public ArticleVO getArticleById(Long id, Long currentUserId, Integer currentUserRole) {
         // 查询文章详情（包含作者和分类信息）
         ArticleVO article = articleMapper.selectArticleVOById(id);
         if (article == null) {
             throw new BusinessException("文章不存在");
+        }
+
+        // 访问控制：草稿文章只有作者本人或管理员可以查看
+        if (article.getStatus() != null && article.getStatus().equals(ArticleStatusConstant.DRAFT)) {
+            boolean isOwner = currentUserId != null && currentUserId.equals(article.getUserId());
+            boolean isAdmin = currentUserRole != null && currentUserRole.equals(RoleConstant.ADMIN);
+            if (!isOwner && !isAdmin) {
+                throw new BusinessException("无权访问此文章");
+            }
         }
 
         // 加载文章关联的标签列表
@@ -113,10 +155,8 @@ public class ArticleService {
             article.setLiked(articleLikeMapper.selectCount(wrapper) > 0);
         }
 
-        // 增加浏览量（异步更新，不影响查询性能）
-        Article articleEntity = articleMapper.selectById(id);
-        articleEntity.setViewCount(articleEntity.getViewCount() + 1);
-        articleMapper.updateById(articleEntity);
+        // 增加浏览量（使用原子更新，避免并发丢失计数）
+        articleMapper.incrementViewCount(id);
 
         return article;
     }

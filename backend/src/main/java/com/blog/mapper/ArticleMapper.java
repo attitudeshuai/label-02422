@@ -20,4 +20,13 @@ public interface ArticleMapper extends BaseMapper<Article> {
     ArticleVO selectArticleVOById(@Param("id") Long id);
     
     List<ArticleVO> searchArticles(@Param("keyword") String keyword);
+    
+    /**
+     * 原子增加文章浏览量
+     * 使用SQL的自增操作避免并发更新丢失
+     * 
+     * @param id 文章ID
+     * @return 影响行数
+     */
+    int incrementViewCount(@Param("id") Long id);
 }

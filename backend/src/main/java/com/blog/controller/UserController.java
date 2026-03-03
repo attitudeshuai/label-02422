@@ -35,8 +35,18 @@ public class UserController {
     }
 
     @GetMapping("/{id}")
-    public Result<UserVO> getUserById(@PathVariable Long id) {
-        return Result.success(userService.getUserById(id));
+    public Result<UserVO> getUserById(@PathVariable Long id, HttpServletRequest request) {
+        Long currentUserId = null;
+        Integer currentUserRole = null;
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String token = authHeader.substring(7);
+            if (jwtUtil.validateToken(token)) {
+                currentUserId = jwtUtil.getUserIdFromToken(token);
+                currentUserRole = jwtUtil.getRoleFromToken(token);
+            }
+        }
+        return Result.success(userService.getUserById(id, currentUserId, currentUserRole));
     }
 
     @PutMapping("/{id}")

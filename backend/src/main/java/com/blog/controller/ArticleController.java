@@ -34,21 +34,34 @@ public class ArticleController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) Long userId,
-            @RequestParam(required = false) Integer status) {
-        return Result.success(articleService.getArticleList(page, size, keyword, categoryId, userId, status));
-    }
-
-    @GetMapping("/{id}")
-    public Result<ArticleVO> getArticleById(@PathVariable Long id, HttpServletRequest request) {
+            @RequestParam(required = false) Integer status,
+            HttpServletRequest request) {
         Long currentUserId = null;
+        Integer currentUserRole = null;
         String authHeader = request.getHeader("Authorization");
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring(7);
             if (jwtUtil.validateToken(token)) {
                 currentUserId = jwtUtil.getUserIdFromToken(token);
+                currentUserRole = jwtUtil.getRoleFromToken(token);
             }
         }
-        return Result.success(articleService.getArticleById(id, currentUserId));
+        return Result.success(articleService.getArticleList(page, size, keyword, categoryId, userId, status, currentUserId, currentUserRole));
+    }
+
+    @GetMapping("/{id}")
+    public Result<ArticleVO> getArticleById(@PathVariable Long id, HttpServletRequest request) {
+        Long currentUserId = null;
+        Integer currentUserRole = null;
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String token = authHeader.substring(7);
+            if (jwtUtil.validateToken(token)) {
+                currentUserId = jwtUtil.getUserIdFromToken(token);
+                currentUserRole = jwtUtil.getRoleFromToken(token);
+            }
+        }
+        return Result.success(articleService.getArticleById(id, currentUserId, currentUserRole));
     }
 
     @PostMapping
