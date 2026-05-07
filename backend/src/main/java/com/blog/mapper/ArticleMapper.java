@@ -22,11 +22,21 @@ public interface ArticleMapper extends BaseMapper<Article> {
     List<ArticleVO> searchArticles(@Param("keyword") String keyword);
     
     /**
-     * 原子增加文章浏览量
+     * 原子增加文章浏览量（每次+1）
      * 使用SQL的自增操作避免并发更新丢失
      * 
      * @param id 文章ID
      * @return 影响行数
      */
     int incrementViewCount(@Param("id") Long id);
+    
+    /**
+     * 原子增加文章浏览量（指定增量）
+     * 使用SQL的自增操作避免并发更新丢失
+     * 
+     * @param id 文章ID
+     * @param delta 增量值
+     * @return 影响行数
+     */
+    int incrementViewCountByDelta(@Param("id") Long id, @Param("delta") int delta);
 }
