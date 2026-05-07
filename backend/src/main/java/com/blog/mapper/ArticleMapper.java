@@ -29,4 +29,6 @@ public interface ArticleMapper extends BaseMapper<Article> {
      * @return 影响行数
      */
     int incrementViewCount(@Param("id") Long id);
+
+    int incrementViewCountByDelta(@Param("id") Long id, @Param("delta") int delta);
 }

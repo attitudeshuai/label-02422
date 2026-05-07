@@ -50,6 +50,9 @@ public class ArticleService {
     @Autowired
     private TagMapper tagMapper;
 
+    @Autowired
+    private ArticleViewCountService articleViewCountService;
+
     /**
      * 分页查询文章列表
      * 
@@ -155,8 +158,11 @@ public class ArticleService {
             article.setLiked(articleLikeMapper.selectCount(wrapper) > 0);
         }
 
-        // 增加浏览量（使用原子更新，避免并发丢失计数）
-        articleMapper.incrementViewCount(id);
+        // 增加浏览量（写入Redis缓冲，不直接写库）
+        articleViewCountService.incrementViewCount(id);
+
+        // 合并Redis增量浏览量与MySQL基础浏览量
+        article.setViewCount(articleViewCountService.getViewCount(id, article.getViewCount()));
 
         return article;
     }
