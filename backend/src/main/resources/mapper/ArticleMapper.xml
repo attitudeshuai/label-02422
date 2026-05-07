@@ -81,4 +81,8 @@
         UPDATE article SET view_count = view_count + 1 WHERE id = #{id} AND deleted = 0
     </update>
 
+    <update id="incrementViewCountByDelta">
+        UPDATE article SET view_count = view_count + #{delta} WHERE id = #{id} AND deleted = 0
+    </update>
+
 </mapper>
